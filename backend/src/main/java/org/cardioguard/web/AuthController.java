@@ -1,0 +1,10 @@
+package org.cardioguard.web;
+import jakarta.validation.Valid;import jakarta.validation.constraints.*;import org.cardioguard.model.*;import org.cardioguard.repo.UserRepository;import org.cardioguard.security.JwtService;import org.springframework.http.HttpStatus;import org.springframework.security.crypto.password.PasswordEncoder;import org.springframework.web.bind.annotation.*;import org.springframework.web.server.ResponseStatusException;import java.util.Map;
+@RestController @RequestMapping("/api/auth") public class AuthController{
+ private final UserRepository users;private final PasswordEncoder passwords;private final JwtService jwt;
+ public AuthController(UserRepository u,PasswordEncoder p,JwtService j){users=u;passwords=p;jwt=j;}
+ public record Login(@NotBlank @Email String email,@NotBlank String password){} public record Register(@NotBlank @Size(max=100)String name,@NotBlank @Email String email,@NotBlank @Size(min=8,max=72)String password,Role role){}
+ @PostMapping("/register") public Map<String,Object> register(@Valid @RequestBody Register x){if(x.role()!=Role.PATIENT)throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Public registration is for patients. Staff accounts are provisioned by an administrator.");if(users.findByEmailIgnoreCase(x.email()).isPresent())throw new ResponseStatusException(HttpStatus.CONFLICT,"Email is already registered");AppUser u=users.save(new AppUser(x.name().trim(),x.email().trim(),passwords.encode(x.password()),x.role()));return response(u);}
+ @PostMapping("/login") public Map<String,Object> login(@Valid @RequestBody Login x){AppUser u=users.findByEmailIgnoreCase(x.email()).orElseThrow(()->new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid email or password"));if(!passwords.matches(x.password(),u.getPassword()))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Invalid email or password");return response(u);}
+ private Map<String,Object> response(AppUser u){return Map.of("token",jwt.create(u.getEmail(),u.getRole().name()),"user",Map.of("id",u.getId(),"name",u.getName(),"email",u.getEmail(),"role",u.getRole().name()));}
+}
