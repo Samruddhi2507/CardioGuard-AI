@@ -28,14 +28,14 @@ A college MVP for a connected heart-care workflow. The two supplied requirement 
 3. Start the API from `backend`:
 
    ```powershell
+   cd backend
    $env:DB_URL = 'jdbc:mysql://localhost:3306/cardioguard?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC'
    $env:DB_USERNAME = 'cardioguard_app'
    $env:DB_PASSWORD = 'your-local-mysql-password'
-   $env:JWT_SECRET = 'replace-this-with-a-random-secret-of-at-least-32-characters'
    mvn spring-boot:run
    ```
 
-   Tables are created with Hibernate `ddl-auto=update`. Do not use the development JWT secret outside a local demo.
+   Spring Boot loads the ignored `backend/.env` file for the JWT signing key and local demo seeding. Keep that file private. Tables are created with Hibernate `ddl-auto=update`.
 
 4. In another terminal, from the project root:
 
@@ -48,7 +48,7 @@ A college MVP for a connected heart-care workflow. The two supplied requirement 
 
 ## Demo accounts
 
-The API seeds these accounts on first launch (password for each: `demo1234`):
+With the local `demo.seed-enabled=true` setting, the API seeds these accounts on first launch:
 
 | Role | Email |
 | --- | --- |
@@ -56,11 +56,11 @@ The API seeds these accounts on first launch (password for each: `demo1234`):
 | Cardiologist | `doctor@cardioguard.demo` |
 | Admin | `admin@cardioguard.demo` |
 
-Public registration is patient-only. Cardiologist and admin accounts are provisioned by the seed data; the UI also has no-account demo access which uses browser sample data without a JWT.
+Find the randomly generated local passwords in the ignored file `backend/demo-credentials.local.md`. Public registration accepts Patient, Cardiologist, and Admin roles for this college demonstration. Unrestricted Admin self-registration is not suitable for production; production deployment must use verified or approved Admin accounts. Passwords and the JWT signing key are kept in ignored local files; no default signing key or demo password is committed.
 
 ## Included workflows
 
-- JWT login, patient registration, BCrypt passwords and role-protected API routes.
+- JWT login, registration for Patient, Cardiologist and Admin with name/email/phone/password, BCrypt password hashing and role-protected API routes.
 - Patient: dashboard, demo risk panel, appointments, report upload/download, medication reminder toggles, health profile summary and sample care plan.
 - Cardiologist: assigned-patient list, appointment list, report review sample and saved patient observation/care-plan notes.
 - Admin: user list, maintenance ticket creation, assignee, priority and status changes.
@@ -70,7 +70,7 @@ Several charts, measurements, reminders, profile details and report-review examp
 
 ## API overview
 
-- `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/me`, `PUT /api/me/profile`
+- `POST /api/auth/register` (PATIENT, CARDIOLOGIST or ADMIN for the college demo), `POST /api/auth/login`, `GET /api/me`, `PUT /api/me/profile`
 - `GET|POST /api/appointments`; `PATCH /api/doctor/appointments/{id}`
 - `GET /api/doctor/patients`, `GET /api/doctor/reports`, `GET /api/doctor/reports/{id}/download`, `POST /api/doctor/care-notes`
 - `GET|POST /api/reports`, `GET /api/reports/{id}/download`, `GET /api/care-notes`
@@ -80,4 +80,4 @@ Protected requests use `Authorization: Bearer <token>`. API validation failures 
 
 ## Environment verification
 
-Build the production frontend with `npm ci` followed by `npm run build`. Build the backend from `backend` with `mvn clean package`. The backend build needs Java 21 and Maven; live API/database verification also needs a running MySQL 8 server and the environment variables above.
+Build the production frontend with `npm ci` followed by `npm run build`. From `backend`, run `mvn clean verify`. The backend integration tests use an isolated H2 in-memory database to verify registration, phone validation, BCrypt storage, JWT login for all three roles, and role authorization. They do not connect to MySQL; verify the actual MySQL connection separately with the local MySQL service running.
